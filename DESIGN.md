@@ -14,7 +14,7 @@
 
 ### System Architecture Diagram
 
-![Live Code Execution Architecture](docs/images/architecture.png)
+![Live Code Execution Architecture](assets/architecture.png)
 
 _The diagram illustrates the complete flow from client UI through API server, queue system, worker processes, to Docker sandbox execution._
 

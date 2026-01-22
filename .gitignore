@@ -1,6 +1,6 @@
 # Dependencies
 node_modules/
-package-lock.json
+# package-lock.json should be committed for reproducible builds
 yarn.lock
 pnpm-lock.yaml
 
@@ -103,4 +103,3 @@ docker-compose.override.yml
 .dockerignore.local
 
 backup-docs
-/

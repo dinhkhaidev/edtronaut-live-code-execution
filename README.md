@@ -1,40 +1,9 @@
 # Live Code Execution System
 
-> **Assignment:** SWE Intern - Backend Take-home Assignment  
-> **Role:** Software Engineering Intern - Backend  
-> **Product Focus:** AI-enabled Job Simulation Platform - Live Code Execution Feature
+> **Edtronaut SWE Intern Assignment** - Backend Take-home Assignment  
+> Live Code Execution Feature for AI-enabled Job Simulation Platform
 
-A secure, scalable backend system for executing user-submitted code within Edtronaut's Job Simulation platform. This system enables learners to write, run, and validate code directly inside simulation tasks, providing a realistic technical simulation experience.
-
-## 📋 Assignment Context
-
-### About Edtronaut
-
-Edtronaut is redefining workforce readiness through an AI-enabled Job Simulation Platform. These simulations are designed to mirror real-world job tasks, enabling learners to gain practical experience and develop job-ready skills.
-
-**Key Features:**
-
-- **Hands-On Experience** - Engage in simulations that mirror actual job responsibilities
-- **Tangible Outcomes** - Portfolio-worthy artifacts upon project completion
-- **Social Sharing** - Share completed projects on LinkedIn, Facebook, Threads, etc.
-
-**Platform Links:**
-
-- Edtronaut Homepage: https://edtronaut.ai/
-- Job Simulations: https://job-simulations.edtronaut.ai/ed
-- CV PowerUp: https://edtronaut.ai/cv-powerup
-
-### The Problem
-
-Currently, the Job Simulation platform supports learner responses mainly through text inputs or file uploads. While this works for general simulations, it is not sufficient for technical roles where candidates are expected to write and test code as part of the task.
-
-### The Solution
-
-This assignment implements a backend solution that enables live coding capability, allowing learners to:
-
-1. Write and update code in real-time
-2. Submit code for execution
-3. Receive execution results and basic feedback
+A secure, scalable backend system for executing user-submitted code with async queue architecture, Docker isolation, and comprehensive testing (290+ tests, 80%+ coverage).
 
 ## 🚀 Features
 
@@ -49,43 +18,276 @@ This assignment implements a backend solution that enables live coding capabilit
 - **Idempotency** - Prevent duplicate executions
 - **Comprehensive Tests** - 290+ test cases with 80%+ coverage
 
+## 🏗️ Architecture Overview
+
+### System Architecture
+
+![Live Code Execution Architecture](assets/architecture.png)
+
+**Architecture Layers:**
+
+- **UI Layer** - Client interface with code editor, run button, result viewer
+- **Control Plane** - Node.js REST API server handling HTTP requests and orchestration
+- **Data & Async Layer** - PostgreSQL for persistence, BullMQ/Redis for async job queue
+- **Execution Layer** - Worker processes dispatching jobs to isolated Docker sandbox containers
+
+### System Components (Detailed View)
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                         CLIENT / LEARNER                         │
+│  - Code Editor  - Run Button  - Result Viewer  - Status Polling │
+└────────────────────────────┬────────────────────────────────────┘
+                             │ HTTP REST
+                             ↓
+┌─────────────────────────────────────────────────────────────────┐
+│                      EXPRESS API SERVER                          │
+│  ┌──────────────────────────────────────────────────────────┐  │
+│  │  Routes & Controllers                                     │  │
+│  │  POST /code-sessions      PATCH /code-sessions/:id       │  │
+│  │  POST /code-sessions/:id/run    GET /executions/:id      │  │
+│  └──────────────────────────────────────────────────────────┘  │
+│  ┌──────────────────────────────────────────────────────────┐  │
+│  │  Middlewares: Validation • Rate Limiting • Logging       │  │
+│  └──────────────────────────────────────────────────────────┘  │
+│  ┌──────────────────────────────────────────────────────────┐  │
+│  │  Services: SessionService • ExecutionService • Sanitizer │  │
+│  └──────────────────────────────────────────────────────────┘  │
+└────────────────┬──────────────────────┬───────────────────────┘
+                 │                      │
+                 ↓                      ↓
+      ┌──────────────────┐   ┌──────────────────┐
+      │   POSTGRESQL     │   │      REDIS       │
+      │  - Sessions      │   │  - Queue (BullMQ)│
+      │  - Executions    │   │  - Cache         │
+      │  - ACID Storage  │   │  - Rate Limits   │
+      └──────────────────┘   └────────┬─────────┘
+                                      │ Job Queue
+                                      ↓
+                             ┌──────────────────┐
+                             │  WORKER PROCESS  │
+                             │  1. Pull Job     │
+                             │  2. Validate     │
+                             │  3. Execute      │
+                             │  4. Update DB    │
+                             └────────┬─────────┘
+                                      │ Docker API
+                                      ↓
+                             ┌──────────────────┐
+                             │ DOCKER CONTAINER │
+                             │  - Python/JS/Java│
+                             │  - 10s timeout   │
+                             │  - 256MB memory  │
+                             │  - No network    │
+                             └──────────────────┘
+```
+
+> **📘 For detailed architecture, request flows, and data models, see [DESIGN.md](DESIGN.md)**
+
+### Request Flow
+
+#### 1. Code Session Creation
+
+```
+Client → POST /code-sessions → SessionController
+  → SessionService.createSession()
+  → PostgreSQL (save session)
+  → Return session_id
+```
+
+#### 2. Autosave Behavior
+
+```
+Client → PATCH /code-sessions/:id → SessionController
+  → SessionService.updateSession()
+  → Redis (immediate cache write <50ms)
+  → PostgreSQL (debounced write after 5s)
+  → Return success
+```
+
+#### 3. Code Execution Request (Non-blocking)
+
+```
+Client → POST /code-sessions/:id/run → ExecutionController
+  → Check idempotency key (Redis)
+  → Sanitizer.validateCode() (dangerous operations)
+  → PostgreSQL (create execution: QUEUED)
+  → Queue.add() (push to Redis queue)
+  → Return execution_id immediately (<500ms) ✅
+```
+
+#### 4. Background Execution
+
+```
+Worker → Queue.process()
+  → Update: RUNNING
+  → DockerService.executeCode()
+    → Create container (python:3.11-slim / node:18-slim / openjdk:17-slim)
+    → Execute with limits (10s timeout, 256MB memory)
+    → Capture stdout/stderr
+    → Cleanup container
+  → Update: COMPLETED/FAILED/TIMEOUT
+  → Save results to PostgreSQL
+```
+
+#### 5. Result Polling
+
+```
+Client → GET /executions/:id (polling every 1-2s)
+  → ExecutionService.getExecution()
+  → Return status + output when COMPLETED
+```
+
+### Execution Lifecycle
+
+```
+QUEUED ────┬────> RUNNING ────┬────> COMPLETED ✅
+           │                   │
+           │                   ├────> FAILED ❌
+           │                   │
+           │                   └────> TIMEOUT ⏱️
+           │
+           └────> FAILED (validation error)
+```
+
+**Key Features:**
+
+- ⚡ **Non-blocking:** API responds in <500ms
+- 🔄 **Async Queue:** BullMQ handles background execution
+- 🔁 **Retry Logic:** 3 automatic retries for transient failures
+- 🔒 **Idempotency:** Prevent duplicate executions
+- 📊 **State Tracking:** Real-time status updates
+
 ## 📋 Prerequisites
 
-- Node.js >= 18.0.0
-- Docker & Docker Compose
-- PostgreSQL 15+ (included in Docker Compose)
-- Redis 7+ (included in Docker Compose)
+- **Docker & Docker Compose** (required)
+- **Node.js >= 18.0.0** (optional, for local development only)
+
+**Note:** PostgreSQL and Redis are included in Docker Compose - no separate installation needed.
 
 ## 🛠️ Quick Start
 
-### 1. Clone and Install
+### 1. Clone Repository
 
 ```bash
-cd edtronaut-assignment-swe
+git clone https://github.com/dinhkhaidev/edtronaut-live-code-execution.git
+cd edtronaut-live-code-execution
+```
+
+### 2. Start with Docker Compose
+
+```bash
+# Build and start all services
+docker-compose up -d --build
+```
+
+**That's it!** The system will:
+
+- Build the Docker images with all dependencies
+- Start PostgreSQL database (port 5432)
+- Start Redis (port 6379)
+- Start API Server (port 3000)
+- Start Worker process
+- Initialize database schema automatically
+
+### 3. Verify System Health
+
+```bash
+# Check all containers are running
+docker-compose ps
+
+# Check API health
+curl http://localhost:3000/api/health
+```
+
+Expected health response:
+
+```json
+{
+  "status": "ok",
+  "services": {
+    "database": { "healthy": true },
+    "redis": { "healthy": true },
+    "docker": { "healthy": true },
+    "queue": { "healthy": true }
+  }
+}
+```
+
+### 4. View Logs (Optional)
+
+```bash
+# View all logs
+docker-compose logs -f
+
+# View specific service logs
+docker-compose logs -f api
+docker-compose logs -f worker
+```
+
+### 5. Stop Services
+
+```bash
+# Stop containers (preserve data)
+docker-compose down
+
+# Stop and remove all data
+docker-compose down -v
+```
+
+## 🔄 Development Workflow
+
+### For Code Changes
+
+```bash
+# Rebuild after changing Dockerfile or source code
+docker-compose up -d --build
+
+# Or rebuild specific service
+docker-compose up -d --build api
+docker-compose up -d --build worker
+```
+
+### For Config Changes Only
+
+```bash
+# After changing docker-compose.yml (env vars, ports, etc)
+docker-compose up -d
+```
+
+### Fresh Start
+
+```bash
+# Clean everything and start fresh
+docker-compose down -v
+docker-compose up -d --build
+```
+
+## 💻 Local Development (Optional)
+
+If you want to run locally without Docker:
+
+```bash
+# Install dependencies
 npm install
-```
 
-### 2. Configure Environment
+# Start PostgreSQL & Redis with Docker
+docker-compose up -d postgres redis
 
-```bash
+# Set environment variables
 cp .env.example .env
-# Edit .env if needed
+# Edit .env with local database connection
+
+# Run in development mode
+npm run dev           # API server
+npm run worker        # Worker process
+
+# Run tests
+npm test
+npm run test:coverage
 ```
 
-### 3. Start with Docker Compose
-
-```bash
-docker-compose up
-```
-
-This will start:
-
-- PostgreSQL database (port 5432)
-- Redis (port 6379)
-- API Server (port 3000)
-- Worker process
-
-### 4. Test the API
+## 🧪 Test the API
 
 ```bash
 # Health check
@@ -538,50 +740,8 @@ All error responses follow consistent structure:
 - `500 Internal Server Error` - Server error
 - `503 Service Unavailable` - Service degraded
 
-## 🏗️ Architecture Overview
+## 🔒 Security Features
 
-### System Architecture
-
-![Live Code Execution Architecture](assets/architecture.png)
-
-**Architecture Layers:**
-
-- **UI Layer** - Client interface with code editor, run button, result viewer
-- **Control Plane** - Node.js REST API server handling HTTP requests and orchestration
-- **Data & Async Layer** - PostgreSQL for persistence, BullMQ/Redis for async job queue
-- **Execution Layer** - Worker processes dispatching jobs to isolated Docker sandbox containers
-
-### System Components (Detailed View)
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                         CLIENT / LEARNER                         │
-│  - Code Editor  - Run Button  - Result Viewer  - Status Polling │
-└────────────────────────────┬────────────────────────────────────┘
-                             │ HTTP REST
-                             ↓
-┌─────────────────────────────────────────────────────────────────┐
-│                      EXPRESS API SERVER                          │
-│  ┌──────────────────────────────────────────────────────────┐  │
-│  │  Routes & Controllers                                     │  │
-│  │  POST /code-sessions      PATCH /code-sessions/:id       │  │
-│  │  POST /code-sessions/:id/run    GET /executions/:id      │  │
-│  └──────────────────────────────────────────────────────────┘  │
-│  ┌──────────────────────────────────────────────────────────┐  │
-│  │  Middlewares: Validation • Rate Limiting • Logging       │  │
-│  └──────────────────────────────────────────────────────────┘  │
-│  ┌──────────────────────────────────────────────────────────┐  │
-│  │  Services: SessionService • ExecutionService • Sanitizer │  │
-│  └──────────────────────────────────────────────────────────┘  │
-└────────────────┬──────────────────────┬───────────────────────┘
-                 │                      │
-                 ↓                      ↓
-      ┌──────────────────┐   ┌──────────────────┐
-      │   POSTGRESQL     │   │      REDIS       │
-      │  - Sessions      │   │  - Queue (BullMQ)│
-      │  - Executions    │   │  - Cache         │
-      │  - ACID Storage  │   │  - Rate Limits   │
-      └──────────────────┘   └────────┬─────────┘
                                       │ Job Queue
                                       ↓
                              ┌──────────────────┐
@@ -600,6 +760,7 @@ All error responses follow consistent structure:
                              │  - 256MB memory  │
                              │  - No network    │
                              └──────────────────┘
+
 ```
 
 > **📘 For detailed architecture, request flows, and data models, see [DESIGN.md](DESIGN.md)**
@@ -609,53 +770,63 @@ All error responses follow consistent structure:
 #### 1. Code Session Creation
 
 ```
+
 Client → POST /code-sessions → SessionController
-  → SessionService.createSession()
-  → PostgreSQL (save session)
-  → Return session_id
+→ SessionService.createSession()
+→ PostgreSQL (save session)
+→ Return session_id
+
 ```
 
 #### 2. Autosave Behavior
 
 ```
+
 Client → PATCH /code-sessions/:id → SessionController
-  → SessionService.updateSession()
-  → Redis (immediate cache write <50ms)
-  → PostgreSQL (debounced write after 5s)
-  → Return success
+→ SessionService.updateSession()
+→ Redis (immediate cache write <50ms)
+→ PostgreSQL (debounced write after 5s)
+→ Return success
+
 ```
 
 #### 3. Code Execution Request (Non-blocking)
 
 ```
+
 Client → POST /code-sessions/:id/run → ExecutionController
-  → Check idempotency key (Redis)
-  → Sanitizer.validateCode() (dangerous operations)
-  → PostgreSQL (create execution: QUEUED)
-  → Queue.add() (push to Redis queue)
-  → Return execution_id immediately (<500ms) ✅
+→ Check idempotency key (Redis)
+→ Sanitizer.validateCode() (dangerous operations)
+→ PostgreSQL (create execution: QUEUED)
+→ Queue.add() (push to Redis queue)
+→ Return execution_id immediately (<500ms) ✅
+
 ```
 
 #### 4. Background Execution
 
 ```
+
 Worker → Queue.process()
-  → Update: RUNNING
-  → DockerService.executeCode()
-    → Create container (python:3.11-slim / node:18-slim / openjdk:17-slim)
-    → Execute with limits (10s timeout, 256MB memory)
-    → Capture stdout/stderr
-    → Cleanup container
-  → Update: COMPLETED/FAILED/TIMEOUT
-  → Save results to PostgreSQL
+→ Update: RUNNING
+→ DockerService.executeCode()
+→ Create container (python:3.11-slim / node:18-slim / openjdk:17-slim)
+→ Execute with limits (10s timeout, 256MB memory)
+→ Capture stdout/stderr
+→ Cleanup container
+→ Update: COMPLETED/FAILED/TIMEOUT
+→ Save results to PostgreSQL
+
 ```
 
 #### 5. Result Polling
 
 ```
+
 Client → GET /executions/:id (polling every 1-2s)
-  → ExecutionService.getExecution()
-  → Return status + output when COMPLETED
+→ ExecutionService.getExecution()
+→ Return status + output when COMPLETED
+
 ```
 
 > **📘 For detailed sequence diagrams and flow charts, see [DESIGN.md](DESIGN.md)**
@@ -663,13 +834,15 @@ Client → GET /executions/:id (polling every 1-2s)
 ### Execution Lifecycle
 
 ```
+
 QUEUED ────┬────> RUNNING ────┬────> COMPLETED ✅
-           │                   │
-           │                   ├────> FAILED ❌
-           │                   │
-           │                   └────> TIMEOUT ⏱️
-           │
-           └────> FAILED (validation error)
+│ │
+│ ├────> FAILED ❌
+│ │
+│ └────> TIMEOUT ⏱️
+│
+└────> FAILED (validation error)
+
 ```
 
 **Key Features:**
@@ -703,9 +876,11 @@ Access metrics at: `http://localhost:3000/api/metrics`
 - Labels: `language` (python|javascript|java), `status` (completed|failed|timeout)
 
 ```
+
 executions_total{language="python",status="completed"} 1234
 executions_total{language="python",status="failed"} 45
 executions_total{language="python",status="timeout"} 3
+
 ```
 
 **execution_duration_ms** - Histogram
@@ -715,10 +890,12 @@ executions_total{language="python",status="timeout"} 3
 - Buckets: 100, 500, 1000, 5000, 10000, +Inf
 
 ```
+
 execution_duration_ms_bucket{language="python",le="100"} 450
 execution_duration_ms_bucket{language="python",le="500"} 890
 execution_duration_ms_sum{language="python"} 123456
 execution_duration_ms_count{language="python"} 1234
+
 ```
 
 #### Queue Metrics
@@ -729,10 +906,12 @@ execution_duration_ms_count{language="python"} 1234
 - Labels: `state` (waiting|active|completed|failed)
 
 ```
+
 queue_size{state="waiting"} 5
 queue_size{state="active"} 2
 queue_size{state="completed"} 1234
 queue_size{state="failed"} 8
+
 ```
 
 #### API Metrics
@@ -743,8 +922,10 @@ queue_size{state="failed"} 8
 - Labels: `method` (GET|POST|PATCH), `route`, `status_code`
 
 ```
+
 api_request_total{method="POST",route="/api/code-sessions/:id/run",status_code="202"} 567
 api_request_total{method="GET",route="/api/executions/:id",status_code="200"} 1890
+
 ```
 
 **api_request_duration_ms** - Histogram
@@ -754,9 +935,11 @@ api_request_total{method="GET",route="/api/executions/:id",status_code="200"} 18
 - Buckets: 10, 50, 100, 500, 1000, +Inf
 
 ```
+
 api_request_duration_ms_bucket{method="POST",route="/api/code-sessions",le="50"} 890
 api_request_duration_ms_sum{method="POST",route="/api/code-sessions"} 34567
-```
+
+````
 
 ### Logging
 
@@ -782,7 +965,7 @@ api_request_duration_ms_sum{method="POST",route="/api/code-sessions"} 34567
   "status": "COMPLETED",
   "execution_time_ms": 145
 }
-```
+````
 
 **Log Rotation:**
 

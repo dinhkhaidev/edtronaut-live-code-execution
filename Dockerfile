@@ -13,8 +13,11 @@ COPY tsconfig.json ./
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
 
-# Install dependencies
-RUN npm ci
+# Install dependencies with retry logic and increased timeout
+RUN npm config set fetch-retry-maxtimeout 120000 && \
+    npm config set fetch-retry-mintimeout 20000 && \
+    npm config set fetch-retries 5 && \
+    npm ci --prefer-offline --no-audit
 
 # Generate Prisma Client
 RUN npx prisma generate
@@ -27,9 +30,9 @@ RUN echo '#!/bin/sh' > /usr/local/bin/docker-entrypoint.sh && \
     echo 'set -e' >> /usr/local/bin/docker-entrypoint.sh && \
     echo 'echo "🔄 Waiting for database..."' >> /usr/local/bin/docker-entrypoint.sh && \
     echo 'sleep 5' >> /usr/local/bin/docker-entrypoint.sh && \
-    echo 'echo "🔍 Running Prisma db push..."' >> /usr/local/bin/docker-entrypoint.sh && \
+    echo 'echo "🔍 Pushing Prisma schema..."' >> /usr/local/bin/docker-entrypoint.sh && \
     echo 'npx prisma db push --accept-data-loss' >> /usr/local/bin/docker-entrypoint.sh && \
-    echo 'echo "✅ Database schema initialized!"' >> /usr/local/bin/docker-entrypoint.sh && \
+    echo 'echo "✅ Database schema synchronized!"' >> /usr/local/bin/docker-entrypoint.sh && \
     echo 'echo "🚀 Starting application..."' >> /usr/local/bin/docker-entrypoint.sh && \
     echo 'exec "$@"' >> /usr/local/bin/docker-entrypoint.sh && \
     chmod +x /usr/local/bin/docker-entrypoint.sh

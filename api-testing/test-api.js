@@ -14,7 +14,7 @@
  *   --verbose                            (show detailed logs)
  */
 
-const BASE_URL = process.env.API_URL || "http://localhost:3001";
+const BASE_URL = process.env.API_URL || "http://localhost:3000";
 
 // 🎨 Colors for terminal output
 const colors = {
