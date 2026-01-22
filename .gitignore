@@ -1,0 +1,106 @@
+# Dependencies
+node_modules/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Build output
+dist/
+build/
+*.tsbuildinfo
+*.js.map
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+.env.development
+.env.production
+.env.test
+
+# Prisma
+prisma/migrations/
+.prisma/
+prisma/dev.db
+prisma/dev.db-journal
+
+# Database data
+data/
+*.sql.backup
+*.db
+*.sqlite
+*.sqlite3
+postgres-data/
+pgdata/
+
+# Redis data
+redis-data/
+dump.rdb
+
+# Docker volumes
+docker-data/
+volumes/
+
+# Backup files (old raw SQL queries)
+backup-raw-sql/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+combined.log
+error.log
+exceptions.log
+
+# Testing
+coverage/
+.nyc_output/
+junit.xml
+test-results/
+.jest-cache/
+
+# IDE
+.vscode/
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+*.sublime-project
+*.sublime-workspace
+
+# OS
+Thumbs.db
+.DS_Store
+Desktop.ini
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+.cache/
+
+# Generated files
+/src/generated/prisma
+
+# API testing artifacts
+api-testing/*.http.backup
+api-testing/test-results/
+
+# Documentation drafts
+*.draft.md
+NOTES.md
+
+# Local configuration overrides
+docker-compose.override.yml
+.dockerignore.local
+
+backup-docs
+/

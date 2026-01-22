@@ -1,0 +1,56 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model CodeSession {
+  id           String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  userId       String?  @map("user_id")
+  language     String
+  sourceCode   String?  @map("source_code")
+  templateCode String?  @map("template_code")
+  status       String   @default("ACTIVE")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  
+  executions Execution[]
+
+  @@index([status])
+  @@index([userId])
+  @@index([createdAt(sort: Desc)])
+  @@map("code_sessions")
+}
+
+model Execution {
+  id              String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  sessionId       String    @map("session_id") @db.Uuid
+  sourceCode      String    @map("source_code")
+  status          String    @default("QUEUED")
+  stdout          String?
+  stderr          String?
+  executionTimeMs Int?      @map("execution_time_ms")
+  errorMessage    String?   @map("error_message")
+  idempotencyKey  String?   @map("idempotency_key")
+  queuedAt        DateTime  @default(now()) @map("queued_at")
+  startedAt       DateTime? @map("started_at")
+  completedAt     DateTime? @map("completed_at")
+  retryCount      Int       @default(0) @map("retry_count")
+  
+  session CodeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, idempotencyKey])
+  @@index([status])
+  @@index([sessionId])
+  @@index([queuedAt(sort: Desc)])
+  @@map("executions")
+}

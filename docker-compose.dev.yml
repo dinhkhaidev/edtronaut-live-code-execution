@@ -1,0 +1,93 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: code-execution-db-dev
+    environment:
+      POSTGRES_DB: code_execution
+      POSTGRES_USER: dev
+      POSTGRES_PASSWORD: dev123
+    ports:
+      - "5433:5432" # 5432 + 1 (avoid conflict with Windows PostgreSQL)
+    volumes:
+      - postgres_data_dev:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dev"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network-dev
+
+  redis:
+    image: redis:7-alpine
+    container_name: code-execution-redis-dev
+    ports:
+      - "6380:6379" # 6379 + 1 (avoid conflict)
+    volumes:
+      - redis_data_dev:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network-dev
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: code-execution-api-dev
+    command: npm run dev
+    ports:
+      - "3001:3000" # 3000 + 1
+    environment:
+      NODE_ENV: development
+      DB_HOST: postgres
+      REDIS_HOST: redis
+      DATABASE_URL: postgresql://dev:dev123@postgres:5432/code_execution?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - app-network-dev
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: code-execution-worker-dev
+    command: npm run worker
+    environment:
+      NODE_ENV: development
+      DB_HOST: postgres
+      REDIS_HOST: redis
+      DATABASE_URL: postgresql://dev:dev123@postgres:5432/code_execution?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - app-network-dev
+
+volumes:
+  postgres_data_dev:
+  redis_data_dev:
+
+networks:
+  app-network-dev:
+    driver: bridge

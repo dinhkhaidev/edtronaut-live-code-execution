@@ -1,0 +1,555 @@
+{
+  "info": {
+    "name": "Live Code Execution API - Assignment Requirements",
+    "description": "Complete API collection for testing all assignment requirements.\n\n**Prerequisites:**\n- Run: `docker-compose up -d`\n- Run: `npm run prisma:migrate`\n- Run: `npm run worker`\n- Run: `npm run dev`\n\n**Base URL:** http://localhost:3000",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "live-code-execution"
+  },
+  "item": [
+    {
+      "name": "2.1 Live Code Session APIs",
+      "item": [
+        {
+          "name": "2.1.1 Create Session - Python Hello World",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has session_id\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('session_id');",
+                  "    pm.environment.set(\"session_id\", jsonData.session_id);",
+                  "});",
+                  "",
+                  "pm.test(\"Status is ACTIVE\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.status).to.eql('ACTIVE');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"python\",\n  \"source_code\": \"print('Hello World')\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/code-sessions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "code-sessions"]
+            },
+            "description": "**Assignment Requirement 2.1.1**\n\nCreate a new live coding session.\n\n**Expected Response:**\n```json\n{\n  \"session_id\": \"uuid\",\n  \"status\": \"ACTIVE\"\n}\n```"
+          },
+          "response": []
+        },
+        {
+          "name": "2.1.1 Create Session - JavaScript",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has session_id and status\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('session_id');",
+                  "    pm.expect(jsonData.status).to.eql('ACTIVE');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"javascript\",\n  \"source_code\": \"console.log('Hello from JavaScript');\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/code-sessions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "code-sessions"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2.1.2 Autosave Code Changes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Session status is ACTIVE\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.status).to.eql('ACTIVE');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"python\",\n  \"source_code\": \"print('Updated code - autosaved')\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/code-sessions/{{session_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "code-sessions", "{{session_id}}"]
+            },
+            "description": "**Assignment Requirement 2.1.2**\n\nAutosave the learner's current source code.\nCalled frequently during live editing.\n\n**Expected Response:**\n```json\n{\n  \"session_id\": \"uuid\",\n  \"status\": \"ACTIVE\"\n}\n```"
+          },
+          "response": []
+        },
+        {
+          "name": "2.1.3 Execute Code (Async)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 202 Accepted\", function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has execution_id\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData).to.have.property('execution_id');",
+                  "    pm.environment.set(\"execution_id\", jsonData.execution_id);",
+                  "});",
+                  "",
+                  "pm.test(\"Status is QUEUED\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.status).to.eql('QUEUED');",
+                  "});",
+                  "",
+                  "pm.test(\"Response time < 500ms (non-blocking)\", function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(500);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/code-sessions/{{session_id}}/run",
+              "host": ["{{base_url}}"],
+              "path": ["api", "code-sessions", "{{session_id}}", "run"]
+            },
+            "description": "**Assignment Requirement 2.1.3**\n\nExecute the current code asynchronously.\n**MUST** return immediately.\n\n**Expected Response:**\n```json\n{\n  \"execution_id\": \"uuid\",\n  \"status\": \"QUEUED\"\n}\n```"
+          },
+          "response": []
+        }
+      ],
+      "description": "Live Code Session APIs as specified in assignment section 2.1"
+    },
+    {
+      "name": "2.2 Code Execution APIs",
+      "item": [
+        {
+          "name": "2.2.1 Get Execution Status - Polling",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Has valid execution status\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    var validStates = ['QUEUED', 'RUNNING', 'COMPLETED', 'FAILED', 'TIMEOUT'];",
+                  "    pm.expect(validStates).to.include(jsonData.status);",
+                  "});",
+                  "",
+                  "pm.test(\"If COMPLETED: has stdout, stderr, execution_time_ms\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData.status === 'COMPLETED') {",
+                  "        pm.expect(jsonData).to.have.property('stdout');",
+                  "        pm.expect(jsonData).to.have.property('stderr');",
+                  "        pm.expect(jsonData).to.have.property('execution_time_ms');",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/executions/{{execution_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "executions", "{{execution_id}}"]
+            },
+            "description": "**Assignment Requirement 2.2.1**\n\nRetrieve execution status and result.\n\n**States:**\n- QUEUED\n- RUNNING\n- COMPLETED\n- FAILED\n- TIMEOUT\n\n**When COMPLETED:**\n```json\n{\n  \"execution_id\": \"uuid\",\n  \"status\": \"COMPLETED\",\n  \"stdout\": \"Hello World\\n\",\n  \"stderr\": \"\",\n  \"execution_time_ms\": 120\n}\n```"
+          },
+          "response": []
+        }
+      ],
+      "description": "Code Execution APIs as specified in assignment section 2.2"
+    },
+    {
+      "name": "Complete Flow - End to End",
+      "item": [
+        {
+          "name": "Step 1: Create Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.environment.set(\"e2e_session_id\", jsonData.session_id);",
+                  "pm.test(\"Session created\", function () {",
+                  "    pm.expect(jsonData.status).to.eql('ACTIVE');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"python\",\n  \"source_code\": \"print('Initial code')\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/code-sessions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "code-sessions"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Step 2: Autosave Updated Code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Code autosaved\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"python\",\n  \"source_code\": \"# User typed this\\nfor i in range(5):\\n    print(f'Count: {i}')\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/code-sessions/{{e2e_session_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "code-sessions", "{{e2e_session_id}}"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Step 3: Execute Code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "pm.environment.set(\"e2e_execution_id\", jsonData.execution_id);",
+                  "pm.test(\"Execution queued\", function () {",
+                  "    pm.expect(jsonData.status).to.eql('QUEUED');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/code-sessions/{{e2e_session_id}}/run",
+              "host": ["{{base_url}}"],
+              "path": ["api", "code-sessions", "{{e2e_session_id}}", "run"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Step 4: Get Result (Poll)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Execution completed\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData.status === 'COMPLETED') {",
+                  "        pm.expect(jsonData.stdout).to.include('Count:');",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/executions/{{e2e_execution_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "executions", "{{e2e_execution_id}}"]
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "Complete end-to-end flow demonstrating all assignment requirements in sequence."
+    },
+    {
+      "name": "Error Handling Tests",
+      "item": [
+        {
+          "name": "404 - Non-existent Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/code-sessions/00000000-0000-0000-0000-000000000000",
+              "host": ["{{base_url}}"],
+              "path": ["api", "code-sessions", "00000000-0000-0000-0000-000000000000"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "400 - Missing Required Fields",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/code-sessions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "code-sessions"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "400 - Unsupported Language",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"ruby\",\n  \"source_code\": \"puts 'Hello'\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/code-sessions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "code-sessions"]
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "Error handling and edge case validation."
+    },
+    {
+      "name": "Health Check",
+      "item": [
+        {
+          "name": "GET Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Service is healthy\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.status).to.eql('OK');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": ["{{base_url}}"],
+              "path": ["health"]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          ""
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          ""
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "session_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "execution_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "e2e_session_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "e2e_execution_id",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

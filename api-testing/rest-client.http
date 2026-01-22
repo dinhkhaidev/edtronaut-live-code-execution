@@ -1,0 +1,446 @@
+### ═══════════════════════════════════════════════════════════════════════════
+### 🌐 Live Code Execution API - REST Client Tests
+### ═══════════════════════════════════════════════════════════════════════════
+### 
+### VSCode Extension: REST Client (humao.rest-client)
+### 
+### 🚀 QUICK START:
+###   1. Install extension: Ctrl+P → ext install humao.rest-client
+###   2. Click "Send Request" above each request
+###   3. Variables auto-populate - just follow the flow!
+###
+### 📋 TESTING FLOW:
+###   ① Health Check
+###   ② Create Session → saves session_id
+###   ③ Autosave Code
+###   ④ Execute Code → saves execution_id
+###   ⑤ Get Result (Click multiple times until COMPLETED)
+###
+### 💡 TIP: Variables {{sessionId}} and {{executionId}} auto-update!
+###
+### ═══════════════════════════════════════════════════════════════════════════
+
+@baseUrl = http://localhost:3000
+@contentType = application/json
+
+
+###############################################################################
+# ① HEALTH CHECK
+###############################################################################
+
+### 🏥 Check API Health (Start here!)
+GET {{baseUrl}}/health
+
+
+###############################################################################
+# ② CREATE SESSION - Choose your language!
+###############################################################################
+
+### 🐍 Python Hello World (Click this!)
+# @name createSessionPython
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{
+  "language": "python",
+  "source_code": "print('Hello World')\nfor i in range(5):\n    print(f'Count: {i}')"
+}
+
+###
+
+### 📦 JavaScript Hello World
+# @name createSessionJS
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{
+  "language": "javascript",
+  "source_code": "console.log('Hello World');\nfor (let i = 0; i < 5; i++) {\n    console.log(`Count: ${i}`);\n}"
+}
+
+###
+
+### ☕ Java Hello World
+# @name createSessionJava
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{
+  "language": "java",
+  "source_code": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello Java!\");\n        for (int i = 0; i < 5; i++) {\n            System.out.println(\"Count: \" + i);\n        }\n    }\n}"
+}
+
+###
+
+# ⚡ Auto-extract session_id (Magic happens here!)
+@sessionId = {{createSessionPython.response.body.$.session_id}}
+
+
+###############################################################################
+# ③ AUTOSAVE CODE - Update your code
+###############################################################################
+
+### 💾 Autosave Code Changes (Use session_id from above)
+PATCH {{baseUrl}}/api/code-sessions/{{sessionId}}
+Content-Type: {{contentType}}
+
+{
+  "language": "python",
+  "source_code": "# Updated by user\nprint('Updated code!')\nfor i in range(10):\n    print(f'New count: {i}')"
+}
+
+
+###############################################################################
+# ④ EXECUTE CODE - Submit for execution
+###############################################################################
+
+### ▶️ Execute Code (Returns execution_id)
+# @name executeCode
+POST {{baseUrl}}/api/code-sessions/{{sessionId}}/run
+
+###
+
+# ⚡ Auto-extract execution_id
+@executionId = {{executeCode.response.body.$.execution_id}}
+
+
+###############################################################################
+# ⑤ GET RESULT - Keep clicking until status = COMPLETED!
+###############################################################################
+
+### 🔄 Get Execution Result (Click multiple times to poll!)
+# Status will change: QUEUED → RUNNING → COMPLETED
+GET {{baseUrl}}/api/executions/{{executionId}}
+
+
+###############################################################################
+# 📚 COMPLETE FLOW EXAMPLE (Copy-paste friendly)
+###############################################################################
+
+### ═══════════════════════════════════════════════════════════════════════
+### 🔄 COMPLETE END-TO-END FLOW
+### Run these in order: 1 → 2 → 3 → 4 → 5 (poll)
+### ═══════════════════════════════════════════════════════════════════════
+
+### [1] Create Session
+# @name flow_session
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{
+  "language": "python",
+  "source_code": "import time\nprint('Starting...')\ntime.sleep(1)\nprint('Done!')"
+}
+
+@flow_sessionId = {{flow_session.response.body.$.session_id}}
+
+###
+
+### [2] Autosave Code
+PATCH {{baseUrl}}/api/code-sessions/{{flow_sessionId}}
+Content-Type: {{contentType}}
+
+{
+  "language": "python",
+  "source_code": "import time\nprint('Updated: Starting...')\ntime.sleep(2)\nprint('Updated: Done!')"
+}
+
+###
+
+### [3] Execute Code
+# @name flow_execution
+POST {{baseUrl}}/api/code-sessions/{{flow_sessionId}}/run
+
+@flow_executionId = {{flow_execution.response.body.$.execution_id}}
+
+###
+
+### [4] Get Result - Keep clicking!
+GET {{baseUrl}}/api/executions/{{flow_executionId}}
+
+
+###############################################################################
+# ❌ ERROR HANDLING TESTS
+###############################################################################
+
+### 404 - Non-existent Session
+GET {{baseUrl}}/api/code-sessions/00000000-0000-0000-0000-000000000000
+
+###
+
+### 404 - Non-existent Execution
+GET {{baseUrl}}/api/executions/00000000-0000-0000-0000-000000000000
+
+###
+
+### 400 - Missing Required Fields
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{}
+
+###
+
+### 400 - Unsupported Language
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{
+  "language": "ruby",
+  "source_code": "puts 'Hello'"
+}
+
+
+###############################################################################
+# 🧪 ADVANCED EXAMPLES
+###############################################################################
+
+### Python - Fibonacci
+# @name pythonFib
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{
+  "language": "python",
+  "source_code": "def fib(n):\n    if n <= 1:\n        return n\n    return fib(n-1) + fib(n-2)\n\nfor i in range(10):\n    print(f'fib({i}) = {fib(i)}')"
+}
+
+###
+# @name pythonFibExec
+POST {{baseUrl}}/api/code-sessions/{{pythonFib.response.body.$.session_id}}/run
+
+###
+GET {{baseUrl}}/api/executions/{{pythonFibExec.response.body.$.execution_id}}
+
+###
+
+### JavaScript - Array Operations
+# @name jsArray
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{
+  "language": "javascript",
+  "source_code": "const numbers = [1, 2, 3, 4, 5];\nconst squared = numbers.map(n => n * n);\nconsole.log('Original:', numbers);\nconsole.log('Squared:', squared);\nconsole.log('Sum:', squared.reduce((a, b) => a + b, 0));"
+}
+
+###
+# @name jsArrayExec  
+POST {{baseUrl}}/api/code-sessions/{{jsArray.response.body.$.session_id}}/run
+
+###
+GET {{baseUrl}}/api/executions/{{jsArrayExec.response.body.$.execution_id}}
+
+
+###############################################################################
+# 💡 TIPS & TRICKS
+###############################################################################
+
+# Tip 1: Click "Send Request" above any request
+# Tip 2: Variables {{sessionId}} auto-update from responses
+# Tip 3: Use @name to create reusable variables
+# Tip 4: Poll GET /executions/{id} until status = COMPLETED
+# Tip 5: Check GUIDE.md for detailed documentation
+
+###############################################################################
+
+###
+
+### 2.1.1 Create Session - JavaScript
+# @name createSessionJS
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{
+  "language": "javascript",
+  "source_code": "console.log('Hello from JavaScript');"
+}
+
+###
+
+### 2.1.1 Create Session - Java
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{
+  "language": "java",
+  "source_code": "public class Main { public static void main(String[] args) { System.out.println(\"Hello Java\"); } }"
+}
+
+###
+
+### 2.1.2 Autosave Code Changes
+PATCH {{baseUrl}}/api/code-sessions/{{sessionId}}
+Content-Type: {{contentType}}
+
+{
+  "language": "python",
+  "source_code": "# Updated by user\nfor i in range(5):\n    print(f'Count: {i}')"
+}
+
+###
+
+### 2.1.3 Execute Code (Async)
+# @name executeCode
+POST {{baseUrl}}/api/code-sessions/{{sessionId}}/run
+
+### Extract execution_id from response
+@executionId = {{executeCode.response.body.$.execution_id}}
+
+###
+
+### ═══════════════════════════════════════════════════════════════════════════
+### 📊 2.2 CODE EXECUTION APIs
+### ═══════════════════════════════════════════════════════════════════════════
+
+### 2.2.1 Get Execution Status (Poll this endpoint)
+GET {{baseUrl}}/api/executions/{{executionId}}
+
+###
+
+### ═══════════════════════════════════════════════════════════════════════════
+### 🔄 COMPLETE END-TO-END FLOW
+### ═══════════════════════════════════════════════════════════════════════════
+
+### Step 1: Create Session
+# @name e2eSession
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{
+  "language": "python",
+  "source_code": "print('Initial code')"
+}
+
+@e2eSessionId = {{e2eSession.response.body.$.session_id}}
+
+###
+
+### Step 2: Autosave Code
+PATCH {{baseUrl}}/api/code-sessions/{{e2eSessionId}}
+Content-Type: {{contentType}}
+
+{
+  "language": "python",
+  "source_code": "import time\nprint('Starting execution...')\ntime.sleep(1)\nprint('Execution completed!')"
+}
+
+###
+
+### Step 3: Execute Code
+# @name e2eExecution
+POST {{baseUrl}}/api/code-sessions/{{e2eSessionId}}/run
+
+@e2eExecutionId = {{e2eExecution.response.body.$.execution_id}}
+
+###
+
+### Step 4: Poll for Result (Keep clicking until status = COMPLETED)
+GET {{baseUrl}}/api/executions/{{e2eExecutionId}}
+
+###
+
+### ═══════════════════════════════════════════════════════════════════════════
+### ❌ ERROR HANDLING TESTS
+### ═══════════════════════════════════════════════════════════════════════════
+
+### 404 - Non-existent Session
+GET {{baseUrl}}/api/code-sessions/00000000-0000-0000-0000-000000000000
+
+###
+
+### 404 - Non-existent Execution
+GET {{baseUrl}}/api/executions/00000000-0000-0000-0000-000000000000
+
+###
+
+### 400 - Missing Required Fields
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{}
+
+###
+
+### 400 - Unsupported Language
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{
+  "language": "ruby",
+  "source_code": "puts 'Hello'"
+}
+
+###
+
+### ═══════════════════════════════════════════════════════════════════════════
+### 🧪 CONCURRENCY TESTS
+### ═══════════════════════════════════════════════════════════════════════════
+
+### Create Session for Concurrency Test
+# @name concurrentSession
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{
+  "language": "python",
+  "source_code": "import time\ntime.sleep(0.5)\nprint('Done')"
+}
+
+@concurrentSessionId = {{concurrentSession.response.body.$.session_id}}
+
+###
+
+### Execute Multiple Times (Click multiple times quickly to test concurrency)
+POST {{baseUrl}}/api/code-sessions/{{concurrentSessionId}}/run
+
+###
+
+### ═══════════════════════════════════════════════════════════════════════════
+### 📝 LANGUAGE SUPPORT TESTS
+### ═══════════════════════════════════════════════════════════════════════════
+
+### Python - Fibonacci
+# @name pythonFib
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{
+  "language": "python",
+  "source_code": "def fib(n):\n    if n <= 1:\n        return n\n    return fib(n-1) + fib(n-2)\n\nfor i in range(10):\n    print(f'fib({i}) = {fib(i)}')"
+}
+
+###
+POST {{baseUrl}}/api/code-sessions/{{pythonFib.response.body.$.session_id}}/run
+
+###
+
+### JavaScript - Array Operations
+# @name jsArray
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{
+  "language": "javascript",
+  "source_code": "const numbers = [1, 2, 3, 4, 5];\nconst doubled = numbers.map(n => n * 2);\nconsole.log('Original:', numbers);\nconsole.log('Doubled:', doubled);"
+}
+
+###
+POST {{baseUrl}}/api/code-sessions/{{jsArray.response.body.$.session_id}}/run
+
+###
+
+### Java - Basic Class
+# @name javaClass
+POST {{baseUrl}}/api/code-sessions
+Content-Type: {{contentType}}
+
+{
+  "language": "java",
+  "source_code": "public class Main {\n    public static void main(String[] args) {\n        for (int i = 0; i < 5; i++) {\n            System.out.println(\"Count: \" + i);\n        }\n    }\n}"
+}
+
+###
+POST {{baseUrl}}/api/code-sessions/{{javaClass.response.body.$.session_id}}/run
+
+###
